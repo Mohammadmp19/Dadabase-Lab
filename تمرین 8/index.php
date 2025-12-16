@@ -51,27 +51,20 @@
     $comments = array();
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
+        $row->replies = array();
+        $comments[$row->id] = $row;
     }
 
-    foreach ($comments as $comment_key => $comment)
+    foreach ($comments as $id => $comment)
     {
-        $replies = array();
-
-        if ($comment->reply_of == 0)
+        if ($comment->reply_of != 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            if (isset($comments[$comment->reply_of]))
             {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
-                }
+                $comments[$comment->reply_of]->replies[] = $comment;
+                unset($comments[$id]);
             }
         }
-
-        $comment->replies = $replies;
     }
 ?>
 
