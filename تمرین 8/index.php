@@ -48,31 +48,38 @@
 
     $result = mysqli_query($conn, "SELECT * FROM comments WHERE post_id = " . $post_id);
 
+    // Optimized: O(n) logic instead of O(n^2)
     $comments = array();
+    $comments_by_id = array();
+    $root_ids = array();
+
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
-    }
-
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
-
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
-                }
-            }
+        $row->replies = array();
+        $comments[] = $row;
+        $comments_by_id[$row->id] = $row;
+        if ($row->reply_of == 0) {
+            $root_ids[$row->id] = true;
         }
-
-        $comment->replies = $replies;
     }
+
+    $final_comments = array();
+
+    foreach ($comments as $comment)
+    {
+        // If it's a reply to a known root comment, nest it.
+        // Legacy behavior: Replies to replies (level 3+) or orphans are treated as roots.
+        if ($comment->reply_of != 0 && isset($root_ids[$comment->reply_of]))
+        {
+            $comments_by_id[$comment->reply_of]->replies[] = $comment;
+        }
+        else
+        {
+            $final_comments[] = $comment;
+        }
+    }
+
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
