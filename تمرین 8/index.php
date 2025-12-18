@@ -48,30 +48,31 @@
 
     $result = mysqli_query($conn, "SELECT * FROM comments WHERE post_id = " . $post_id);
 
-    $comments = array();
+    // Optimized: Reduce complexity from O(N^2) to O(N) by using a hash map for replies.
+    // Group comments by their parent ID (0 for root comments).
+    $comments_by_parent = array();
+
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
+        // Store replies grouped by parent_id
+        if ($row->reply_of != 0) {
+            $comments_by_parent[$row->reply_of][] = $row;
+        } else {
+            // Keep root comments
+            $comments_by_parent[0][] = $row;
+        }
     }
 
-    foreach ($comments as $comment_key => $comment)
+    $comments = isset($comments_by_parent[0]) ? $comments_by_parent[0] : array();
+
+    // Attach replies to their parents
+    foreach ($comments as $comment)
     {
-        $replies = array();
-
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
-                }
-            }
+        if (isset($comments_by_parent[$comment->id])) {
+            $comment->replies = $comments_by_parent[$comment->id];
+        } else {
+            $comment->replies = array();
         }
-
-        $comment->replies = $replies;
     }
 ?>
 
