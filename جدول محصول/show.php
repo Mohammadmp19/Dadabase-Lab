@@ -11,12 +11,15 @@
             $con = connect();
 
             
-    if ($_SERVER['REQUEST_METHOD']='GET') {
+    // ⚡ Bolt Optimization: Only execute soft delete if 'id' is present.
+    // Previously, the assignment operator '=' caused an infinite update/redirect loop on every page load.
+    if (isset($_GET['id'])) {
         $id = $_GET['id'];
         $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
         $result = mysqli_query($con,$sql);
         if ($result) {
             header("Location: show.php");
+            exit;
         }
         else
         {
