@@ -11,12 +11,14 @@
             $con = connect();
 
             
-    if ($_SERVER['REQUEST_METHOD']='GET') {
+    // Optimization: Check if 'id' is set to avoid infinite redirect loop and unnecessary DB calls on page load.
+    if (isset($_GET['id']) && !empty($_GET['id'])) {
         $id = $_GET['id'];
         $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
         $result = mysqli_query($con,$sql);
         if ($result) {
             header("Location: show.php");
+            exit(); // Optimization: Stop script execution after redirect
         }
         else
         {
