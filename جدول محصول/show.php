@@ -1,6 +1,6 @@
 <html lang="fa" dir="rtl">
     <head>
-     <!--   <?php include('head.php');?>
+        <?php include('head.php');?>
        <title><?php title("نمایش") ?></title>
      </head>
     <body>
@@ -11,12 +11,13 @@
             $con = connect();
 
             
-    if ($_SERVER['REQUEST_METHOD']='GET') {
+    if (isset($_GET['id']) && !empty($_GET['id'])) {
         $id = $_GET['id'];
         $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
         $result = mysqli_query($con,$sql);
         if ($result) {
             header("Location: show.php");
+            exit;
         }
         else
         {
