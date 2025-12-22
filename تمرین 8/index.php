@@ -48,31 +48,27 @@
 
     $result = mysqli_query($conn, "SELECT * FROM comments WHERE post_id = " . $post_id);
 
-    $comments = array();
+    // Bolt Optimization: O(N) grouping instead of O(N^2) nested loops
+    $top_level = array();
+    $replies_by_parent = array();
+
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
-    }
-
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
-
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
-                }
-            }
+        $row->replies = array(); // Initialize replies to avoid undefined property warnings
+        if ($row->reply_of == 0) {
+            $top_level[$row->id] = $row;
+        } else {
+            $replies_by_parent[$row->reply_of][] = $row;
         }
-
-        $comment->replies = $replies;
     }
+
+    foreach ($replies_by_parent as $parent_id => $children) {
+        if (isset($top_level[$parent_id])) {
+            $top_level[$parent_id]->replies = $children;
+        }
+    }
+
+    $comments = array_values($top_level);
 ?>
 
 <form action="index.php" method="post">
