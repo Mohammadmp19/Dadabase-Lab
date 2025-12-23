@@ -54,25 +54,33 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Bolt Optimization: Group comments by parent ID (O(N)) instead of nested loop (O(N^2))
+    $comments_by_parent = array();
+    $top_level_comments = array();
 
+    foreach ($comments as $comment)
+    {
+        $comment->replies = array(); // Initialize replies array
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
-                }
-            }
+            $top_level_comments[] = $comment;
         }
-
-        $comment->replies = $replies;
+        else
+        {
+            $comments_by_parent[$comment->reply_of][] = $comment;
+        }
     }
+
+    // Attach replies to top-level comments
+    foreach ($top_level_comments as $comment)
+    {
+        if (isset($comments_by_parent[$comment->id]))
+        {
+            $comment->replies = $comments_by_parent[$comment->id];
+        }
+    }
+
+    $comments = $top_level_comments;
 ?>
 
 <form action="index.php" method="post">
