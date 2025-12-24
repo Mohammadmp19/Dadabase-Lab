@@ -54,25 +54,45 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
+    // Optimization: Organize comments by parent to avoid O(N^2) nested loop
+    $comments_by_parent = array();
+    foreach ($comments as $comment)
     {
-        $replies = array();
+        $comments_by_parent[$comment->reply_of][] = $comment;
+    }
 
-        if ($comment->reply_of == 0)
+    $ids_to_remove = array();
+
+    foreach ($comments as $comment)
+    {
+        if (isset($comments_by_parent[$comment->id]))
         {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+            $comment->replies = $comments_by_parent[$comment->id];
 
-                    unset($comments[$reply_key]);
+            // If this comment is a root, its direct children should be removed from the main list
+            if ($comment->reply_of == 0)
+            {
+                foreach ($comment->replies as $child)
+                {
+                    $ids_to_remove[$child->id] = true;
                 }
             }
         }
-
-        $comment->replies = $replies;
+        else
+        {
+            $comment->replies = array();
+        }
     }
+
+    $filtered_comments = array();
+    foreach ($comments as $comment)
+    {
+        if (!isset($ids_to_remove[$comment->id]))
+        {
+            $filtered_comments[] = $comment;
+        }
+    }
+    $comments = $filtered_comments;
 ?>
 
 <form action="index.php" method="post">
