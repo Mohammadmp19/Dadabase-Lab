@@ -54,25 +54,38 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
+    // ⚡ Bolt: Optimized from O(N^2) nested loop to O(N) hash map lookup
+    // First pass: Group replies by their parent ID
+    $replies_map = array();
+    foreach ($comments as $comment)
     {
-        $replies = array();
+        if ($comment->reply_of != 0)
+        {
+            if (!isset($replies_map[$comment->reply_of])) {
+                $replies_map[$comment->reply_of] = array();
+            }
+            array_push($replies_map[$comment->reply_of], $comment);
+        }
+    }
 
+    // Second pass: Assign replies to parents and filter main list
+    $new_comments = array();
+    foreach ($comments as $comment)
+    {
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            if (isset($replies_map[$comment->id]))
             {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
-                }
+                $comment->replies = $replies_map[$comment->id];
             }
+            else
+            {
+                $comment->replies = array();
+            }
+            array_push($new_comments, $comment);
         }
-
-        $comment->replies = $replies;
     }
+    $comments = $new_comments;
 ?>
 
 <form action="index.php" method="post">
