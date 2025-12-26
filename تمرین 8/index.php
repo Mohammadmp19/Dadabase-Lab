@@ -49,29 +49,36 @@
     $result = mysqli_query($conn, "SELECT * FROM comments WHERE post_id = " . $post_id);
 
     $comments = array();
+    $replies_by_parent = array();
+
+    // Optimization: Fetch all comments and group them by parent ID (O(N))
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
+        if ($row->reply_of == 0)
+        {
+            array_push($comments, $row);
+        }
+        else
+        {
+            if (!isset($replies_by_parent[$row->reply_of]))
+            {
+                $replies_by_parent[$row->reply_of] = array();
+            }
+            array_push($replies_by_parent[$row->reply_of], $row);
+        }
     }
 
-    foreach ($comments as $comment_key => $comment)
+    // Attach replies to their parents
+    foreach ($comments as $comment)
     {
-        $replies = array();
-
-        if ($comment->reply_of == 0)
+        if (isset($replies_by_parent[$comment->id]))
         {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
-                }
-            }
+            $comment->replies = $replies_by_parent[$comment->id];
         }
-
-        $comment->replies = $replies;
+        else
+        {
+            $comment->replies = array();
+        }
     }
 ?>
 
