@@ -54,25 +54,32 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Use hash map to avoid O(N^2) nested loop
+    // Maps comment ID to comment object
+    $comments_by_id = array();
+    // Stores only top-level comments
+    $top_level_comments = array();
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    // First pass: Index all comments and initialize replies
+    foreach ($comments as $comment) {
+        $comment->replies = array();
+        $comments_by_id[$comment->id] = $comment;
+    }
 
-                    unset($comments[$reply_key]);
-                }
+    // Second pass: Organize into hierarchy
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            array_push($top_level_comments, $comment);
+        } else {
+            if (isset($comments_by_id[$comment->reply_of])) {
+                // Add this comment to its parent's replies
+                array_push($comments_by_id[$comment->reply_of]->replies, $comment);
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    // Replace original array with only top-level comments
+    $comments = $top_level_comments;
 ?>
 
 <form action="index.php" method="post">
