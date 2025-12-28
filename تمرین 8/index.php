@@ -51,27 +51,38 @@
     $comments = array();
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
+        $row->replies = array();
+        $comments[] = $row;
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Build a map by ID for O(1) lookup
+    $comments_by_id = array();
+    foreach ($comments as $comment) {
+        $comments_by_id[$comment->id] = $comment;
+    }
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    // Optimization: Process comments in a single pass O(N) instead of nested loops O(N^2)
+    // We want to move direct replies into their parent's replies list.
+    $keys_to_remove = array();
 
-                    unset($comments[$reply_key]);
+    foreach ($comments as $key => $comment) {
+        if ($comment->reply_of != 0) {
+            // Check if this is a direct child of a root comment
+            if (isset($comments_by_id[$comment->reply_of])) {
+                $parent = $comments_by_id[$comment->reply_of];
+
+                // Original logic only nests if parent is a root (reply_of == 0)
+                if ($parent->reply_of == 0) {
+                    $parent->replies[] = $comment;
+                    $keys_to_remove[] = $key;
                 }
             }
         }
+    }
 
-        $comment->replies = $replies;
+    // Clean up the main list
+    foreach ($keys_to_remove as $key) {
+        unset($comments[$key]);
     }
 ?>
 
