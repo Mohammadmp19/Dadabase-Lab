@@ -54,25 +54,45 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Use hash map to group comments (O(N)) instead of nested loops (O(N^2))
+    $comments_by_parent = array();
+    $comments_by_id = array();
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    foreach ($comments as $comment) {
+        $comment->replies = array();
+        $comments_by_id[$comment->id] = $comment;
 
-                    unset($comments[$reply_key]);
-                }
+        $pid = $comment->reply_of;
+        if (!isset($comments_by_parent[$pid])) {
+            $comments_by_parent[$pid] = array();
+        }
+        array_push($comments_by_parent[$pid], $comment);
+    }
+
+    $final_comments = array();
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            // Root comment: Attach children
+            if (isset($comments_by_parent[$comment->id])) {
+                $comment->replies = $comments_by_parent[$comment->id];
+            }
+            array_push($final_comments, $comment);
+        } else {
+            // Reply: Check if direct child of root (should be hidden/nested)
+            $is_direct_child = false;
+            if (isset($comments_by_id[$comment->reply_of])) {
+                 if ($comments_by_id[$comment->reply_of]->reply_of == 0) {
+                     $is_direct_child = true;
+                 }
+            }
+
+            // If NOT a direct child of a root, keep it in main list (legacy behavior for deep/orphan)
+            if (!$is_direct_child) {
+                array_push($final_comments, $comment);
             }
         }
-
-        $comment->replies = $replies;
     }
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
