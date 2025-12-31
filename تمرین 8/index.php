@@ -54,19 +54,30 @@
         array_push($comments, $row);
     }
 
+    // Bolt Optimization: Use hash map for O(N) lookup instead of O(N^2) nested loops
+    $replies_by_parent = array();
+    foreach ($comments as $key => $comment)
+    {
+        $parent_id = $comment->reply_of;
+        if (!isset($replies_by_parent[$parent_id]))
+        {
+            $replies_by_parent[$parent_id] = array();
+        }
+        array_push($replies_by_parent[$parent_id], array('obj' => $comment, 'key' => $key));
+    }
+
     foreach ($comments as $comment_key => $comment)
     {
         $replies = array();
 
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            if (isset($replies_by_parent[$comment->id]))
             {
-                if ($reply->reply_of == $comment->id)
+                foreach ($replies_by_parent[$comment->id] as $child_info)
                 {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
+                    array_push($replies, $child_info['obj']);
+                    unset($comments[$child_info['key']]);
                 }
             }
         }
