@@ -54,25 +54,52 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Use hash map to group replies by parent ID
+    // Reduces complexity from O(N^2) to O(N)
+    $replies_by_parent = array();
 
+    foreach ($comments as $comment)
+    {
+        $comment->replies = array();
+        if ($comment->reply_of != 0)
+        {
+            if (!isset($replies_by_parent[$comment->reply_of]))
+            {
+                $replies_by_parent[$comment->reply_of] = array();
+            }
+            array_push($replies_by_parent[$comment->reply_of], $comment);
+        }
+    }
+
+    $ids_to_remove = array();
+
+    foreach ($comments as $comment)
+    {
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            if (isset($replies_by_parent[$comment->id]))
             {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+                $comment->replies = $replies_by_parent[$comment->id];
 
-                    unset($comments[$reply_key]);
+                // Mark children for removal to match original logic
+                foreach ($comment->replies as $reply)
+                {
+                    $ids_to_remove[$reply->id] = true;
                 }
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    // Filter main comments list
+    $new_comments = array();
+    foreach ($comments as $comment)
+    {
+        if (!isset($ids_to_remove[$comment->id]))
+        {
+            array_push($new_comments, $comment);
+        }
+    }
+    $comments = $new_comments;
 ?>
 
 <form action="index.php" method="post">
