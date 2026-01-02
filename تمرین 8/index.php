@@ -54,25 +54,40 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Replaced O(N^2) nested loop with O(N) hash map approach
+    $replies_by_parent = array();
+    $root_ids = array();
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
-                }
-            }
+    // Pass 1: Identify roots and initialize replies
+    foreach ($comments as $comment) {
+        $comment->replies = array();
+        if ($comment->reply_of == 0) {
+            $root_ids[$comment->id] = true;
         }
-
-        $comment->replies = $replies;
     }
+
+    $organized_comments = array();
+
+    // Pass 2: Group replies by parent and separate top-level comments
+    foreach ($comments as $comment) {
+        if (isset($root_ids[$comment->reply_of])) {
+            if (!isset($replies_by_parent[$comment->reply_of])) {
+                $replies_by_parent[$comment->reply_of] = array();
+            }
+            array_push($replies_by_parent[$comment->reply_of], $comment);
+        } else {
+            array_push($organized_comments, $comment);
+        }
+    }
+
+    // Pass 3: Assign replies to roots
+    foreach ($organized_comments as $comment) {
+        if (isset($replies_by_parent[$comment->id])) {
+            $comment->replies = $replies_by_parent[$comment->id];
+        }
+    }
+
+    $comments = $organized_comments;
 ?>
 
 <form action="index.php" method="post">
