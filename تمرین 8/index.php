@@ -49,30 +49,50 @@
     $result = mysqli_query($conn, "SELECT * FROM comments WHERE post_id = " . $post_id);
 
     $comments = array();
+    $replies_by_parent = array();
+
     while ($row = mysqli_fetch_object($result))
     {
+        $row->replies = array();
         array_push($comments, $row);
+
+        $pid = $row->reply_of;
+        if (!isset($replies_by_parent[$pid]))
+        {
+            $replies_by_parent[$pid] = array();
+        }
+        array_push($replies_by_parent[$pid], $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
+    // Bolt Optimization: O(N) grouping instead of O(N^2) nested loops
+    if (isset($replies_by_parent[0]))
     {
-        $replies = array();
-
-        if ($comment->reply_of == 0)
+        foreach ($replies_by_parent[0] as $root)
         {
-            foreach ($comments as $reply_key => $reply)
+            if (isset($replies_by_parent[$root->id]))
             {
-                if ($reply->reply_of == $comment->id)
+                $root->replies = $replies_by_parent[$root->id];
+                foreach ($root->replies as $child)
                 {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
+                    $child->_is_child_of_root = true;
                 }
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    $display_comments = array();
+    foreach ($comments as $comment)
+    {
+        if (!isset($comment->_is_child_of_root))
+        {
+            array_push($display_comments, $comment);
+        }
+        else
+        {
+            unset($comment->_is_child_of_root);
+        }
+    }
+    $comments = $display_comments;
 ?>
 
 <form action="index.php" method="post">
