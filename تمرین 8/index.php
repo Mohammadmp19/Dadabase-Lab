@@ -48,31 +48,47 @@
 
     $result = mysqli_query($conn, "SELECT * FROM comments WHERE post_id = " . $post_id);
 
+    // Optimized: Fetch and group comments in O(N) time
     $comments = array();
+    $replies_by_parent = array();
+
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
+        $row->replies = array();
+        $comments[] = $row;
+
+        if ($row->reply_of != 0) {
+            $replies_by_parent[$row->reply_of][] = $row;
+        }
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    $final_comments = array();
+    $replies_ids_to_remove = array();
 
+    foreach ($comments as $comment)
+    {
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            if (isset($replies_by_parent[$comment->id]))
             {
-                if ($reply->reply_of == $comment->id)
+                $comment->replies = $replies_by_parent[$comment->id];
+                foreach ($comment->replies as $reply)
                 {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
+                    $replies_ids_to_remove[$reply->id] = true;
                 }
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    foreach ($comments as $comment)
+    {
+        if (!isset($replies_ids_to_remove[$comment->id]))
+        {
+            $final_comments[] = $comment;
+        }
+    }
+
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
