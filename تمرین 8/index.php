@@ -54,25 +54,44 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
+    // Optimization: Group comments by parent ID first to avoid O(N^2) nested loops.
+    $comments_by_parent = array();
+    foreach ($comments as $comment)
     {
-        $replies = array();
+        $comment->replies = array();
+        $pid = $comment->reply_of;
+        if (!isset($comments_by_parent[$pid]))
+        {
+            $comments_by_parent[$pid] = array();
+        }
+        array_push($comments_by_parent[$pid], $comment);
+    }
 
+    $ids_to_remove = array();
+    foreach ($comments as $comment)
+    {
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            if (isset($comments_by_parent[$comment->id]))
             {
-                if ($reply->reply_of == $comment->id)
+                $comment->replies = $comments_by_parent[$comment->id];
+                foreach ($comment->replies as $reply)
                 {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
+                    $ids_to_remove[$reply->id] = true;
                 }
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    $final_comments = array();
+    foreach ($comments as $comment)
+    {
+        if (!isset($ids_to_remove[$comment->id]))
+        {
+            array_push($final_comments, $comment);
+        }
+    }
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
