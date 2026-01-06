@@ -54,25 +54,46 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Use hash map to group comments by parent ID (O(N) complexity)
+    // instead of nested loops (O(N^2)).
+    $comments_by_parent = array();
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    foreach ($comments as $comment) {
+        $comment->replies = array(); // Initialize replies property
 
-                    unset($comments[$reply_key]);
+        $pid = $comment->reply_of;
+        if (!isset($comments_by_parent[$pid])) {
+            $comments_by_parent[$pid] = array();
+        }
+        array_push($comments_by_parent[$pid], $comment);
+    }
+
+    $claimed_ids = array();
+
+    // Iterate through original list to preserve order for roots
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            // It's a root comment, check for children
+            if (isset($comments_by_parent[$comment->id])) {
+                $comment->replies = $comments_by_parent[$comment->id];
+
+                // Mark children as claimed so they are removed from main list
+                foreach ($comment->replies as $reply) {
+                    $claimed_ids[$reply->id] = true;
                 }
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    // Filter comments to remove those that were claimed (assigned as replies to roots)
+    // We use a new array to store the result
+    $filtered_comments = array();
+    foreach ($comments as $comment) {
+        if (!isset($claimed_ids[$comment->id])) {
+            array_push($filtered_comments, $comment);
+        }
+    }
+    $comments = $filtered_comments;
 ?>
 
 <form action="index.php" method="post">
