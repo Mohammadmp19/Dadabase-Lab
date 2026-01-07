@@ -54,25 +54,56 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
+    // Optimization: Group replies by parent ID using a hash map (O(N)) instead of nested loops (O(N^2))
+    $root_ids = array();
+    $replies_by_parent = array();
+
+    // Pass 1: Identify roots and group replies
+    foreach ($comments as $comment)
     {
-        $replies = array();
+        // Initialize replies to avoid undefined property issues
+        $comment->replies = array();
 
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            $root_ids[$comment->id] = true;
+        }
+        else
+        {
+            // Group potential replies by their parent ID
+            if (!isset($replies_by_parent[$comment->reply_of]))
             {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+                $replies_by_parent[$comment->reply_of] = array();
+            }
+            array_push($replies_by_parent[$comment->reply_of], $comment);
+        }
+    }
 
-                    unset($comments[$reply_key]);
-                }
+    // Pass 2: Build final list of comments (roots + orphans) and attach replies
+    $final_comments = array();
+    foreach ($comments as $comment)
+    {
+        if ($comment->reply_of == 0)
+        {
+            // It's a root comment
+            if (isset($replies_by_parent[$comment->id]))
+            {
+                $comment->replies = $replies_by_parent[$comment->id];
+            }
+            array_push($final_comments, $comment);
+        }
+        else
+        {
+            // It's a reply
+            // Only keep it in the main list if it is NOT a reply to a known root (i.e. it's an orphan)
+            if (!isset($root_ids[$comment->reply_of]))
+            {
+                array_push($final_comments, $comment);
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
