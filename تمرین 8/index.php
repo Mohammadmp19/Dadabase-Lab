@@ -54,25 +54,60 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
+    // BOLT OPTIMIZATION: Replaced O(N^2) nested loops with O(N) hash map lookups.
+    // This reduces processing time significantly for large numbers of comments.
+    // Original: O(N * M) where N is total comments, M is root comments.
+    // New: O(N) - Single pass to group, single pass to build structure.
+
+    $replies_by_parent = array();
+    $root_ids = array();
+
+    // Pass 1: Initialize properties and group potential replies
+    foreach ($comments as $comment)
     {
-        $replies = array();
+        $comment->replies = array();
 
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            $root_ids[$comment->id] = true;
+        }
+        else
+        {
+            // Group all replies by their parent ID
+            if (!isset($replies_by_parent[$comment->reply_of]))
             {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+                $replies_by_parent[$comment->reply_of] = array();
+            }
+            array_push($replies_by_parent[$comment->reply_of], $comment);
+        }
+    }
 
-                    unset($comments[$reply_key]);
-                }
+    $final_comments = array();
+
+    // Pass 2: Attach replies to roots and filter the main list
+    foreach ($comments as $comment)
+    {
+        if ($comment->reply_of == 0)
+        {
+            // It is a root, so attach its replies
+            if (isset($replies_by_parent[$comment->id]))
+            {
+                $comment->replies = $replies_by_parent[$comment->id];
+            }
+            array_push($final_comments, $comment);
+        }
+        else
+        {
+            // It is a reply. Only keep it at the top level if it is NOT a child of a root
+            // (i.e., it's an orphan or nested deeper than supported 1 level)
+            if (!isset($root_ids[$comment->reply_of]))
+            {
+                array_push($final_comments, $comment);
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
