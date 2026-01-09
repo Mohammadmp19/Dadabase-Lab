@@ -54,25 +54,59 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Group comments by parent using a hash map (O(N)) instead of nested loops (O(N^2))
+    $comments_by_id = array();
+    $grouped_by_parent = array();
 
+    foreach ($comments as $comment)
+    {
+        $comments_by_id[$comment->id] = $comment;
+
+        if (!isset($grouped_by_parent[$comment->reply_of]))
+        {
+            $grouped_by_parent[$comment->reply_of] = array();
+        }
+        array_push($grouped_by_parent[$comment->reply_of], $comment);
+
+        // Initialize replies for all comments
+        $comment->replies = array();
+    }
+
+    $final_comments = array();
+
+    foreach ($comments as $comment)
+    {
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            // It is a root
+            if (isset($grouped_by_parent[$comment->id]))
             {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+                $comment->replies = $grouped_by_parent[$comment->id];
+            }
+            array_push($final_comments, $comment);
+        }
+        else
+        {
+            // It is a reply
+            // Check if parent is a root
+            $parent = isset($comments_by_id[$comment->reply_of]) ? $comments_by_id[$comment->reply_of] : null;
 
-                    unset($comments[$reply_key]);
-                }
+            if ($parent && $parent->reply_of == 0)
+            {
+                // Parent is a root. This is a direct child.
+                // It is shown inside the parent.
+                // Do not add to final list.
+            }
+            else
+            {
+                // Parent is not a root (level 1+) or orphan.
+                // Add to final list (mimicking original behavior).
+                array_push($final_comments, $comment);
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
