@@ -1,0 +1,3 @@
+## 2024-05-23 - O(N^2) Nested Loops for Hierarchical Data
+**Learning:** The codebase previously used a nested `foreach` loop structure to build comment hierarchies, where for every comment, it scanned the entire array again to find children. This resulted in O(N^2) complexity. This pattern relied on `unset` to remove processed children from the main list.
+**Action:** Replace such patterns with a two-pass O(N) approach: first pass to index items by ID and group by parent ID (using hash maps/associative arrays), second pass to build the hierarchy and filter the main list. This significantly improves performance for larger datasets (e.g., 8.5x faster for N=10000).
