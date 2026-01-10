@@ -54,24 +54,45 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
+    // Optimized: O(N) grouping
+    $comments_by_id = array();
+    $replies_by_parent = array();
+
+    // Pass 1: Index and group
+    foreach ($comments as $comment)
     {
-        $replies = array();
+        $comment->replies = array();
+        $comments_by_id[$comment->id] = $comment;
 
-        if ($comment->reply_of == 0)
+        if ($comment->reply_of != 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            if (!isset($replies_by_parent[$comment->reply_of]))
             {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+                $replies_by_parent[$comment->reply_of] = array();
+            }
+            array_push($replies_by_parent[$comment->reply_of], $comment);
+        }
+    }
 
-                    unset($comments[$reply_key]);
+    // Pass 2: Attach replies and filter
+    foreach ($comments as $key => $comment)
+    {
+        if (isset($replies_by_parent[$comment->id]))
+        {
+            $comment->replies = $replies_by_parent[$comment->id];
+        }
+
+        if ($comment->reply_of != 0)
+        {
+            if (isset($comments_by_id[$comment->reply_of]))
+            {
+                $parent = $comments_by_id[$comment->reply_of];
+                if ($parent->reply_of == 0)
+                {
+                    unset($comments[$key]);
                 }
             }
         }
-
-        $comment->replies = $replies;
     }
 ?>
 
