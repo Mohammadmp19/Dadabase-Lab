@@ -49,30 +49,53 @@
     $result = mysqli_query($conn, "SELECT * FROM comments WHERE post_id = " . $post_id);
 
     $comments = array();
+    $comments_by_id = array();
+    $replies_by_parent = array();
+
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
+        // Initialize replies to empty array
+        $row->replies = array();
+
+        $comments[] = $row;
+        $comments_by_id[$row->id] = $row;
+
+        if ($row->reply_of != 0)
+        {
+            $replies_by_parent[$row->reply_of][] = $row;
+        }
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    $display_comments = array();
 
+    foreach ($comments as $comment)
+    {
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            // It is a root comment
+            if (isset($replies_by_parent[$comment->id]))
             {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+                $comment->replies = $replies_by_parent[$comment->id];
+            }
+            $display_comments[] = $comment;
+        }
+        else
+        {
+            // It is a reply
+            // Check if parent is a root comment (so this is a direct child)
+            $parent = isset($comments_by_id[$comment->reply_of]) ? $comments_by_id[$comment->reply_of] : null;
 
-                    unset($comments[$reply_key]);
-                }
+            // If parent is NOT a root (or parent is missing/orphan), we display this at top level
+            // (Preserving original logic where orphans or grandchildren stay in main list)
+            if (!$parent || $parent->reply_of != 0)
+            {
+                $display_comments[] = $comment;
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    // Replace comments array with the filtered list for display
+    $comments = $display_comments;
 ?>
 
 <form action="index.php" method="post">
