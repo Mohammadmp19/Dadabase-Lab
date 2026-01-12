@@ -54,25 +54,35 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimized: O(N) grouping using hash map
+    $replies_by_parent = array();
+    $roots_ids = array();
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    foreach ($comments as $comment) {
+        if ($comment->reply_of != 0) {
+            $replies_by_parent[$comment->reply_of][] = $comment;
+        } else {
+            $roots_ids[$comment->id] = true;
+        }
+    }
 
-                    unset($comments[$reply_key]);
-                }
+    $final_comments = array();
+    foreach ($comments as $comment) {
+        $comment->replies = array();
+
+        if ($comment->reply_of == 0) {
+            if (isset($replies_by_parent[$comment->id])) {
+                $comment->replies = $replies_by_parent[$comment->id];
+            }
+            $final_comments[] = $comment;
+        } else {
+            // Keep child only if parent is NOT a root (i.e. orphan or grandchild)
+            if (!isset($roots_ids[$comment->reply_of])) {
+                $final_comments[] = $comment;
             }
         }
-
-        $comment->replies = $replies;
     }
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
