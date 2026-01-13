@@ -11,7 +11,8 @@
             $con = connect();
 
             
-    if ($_SERVER['REQUEST_METHOD']='GET') {
+    // Bolt Optimization: Check if ID is provided to avoid unnecessary DB write on every page load
+    if (!empty($_GET['id'])) {
         $id = $_GET['id'];
         $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
         $result = mysqli_query($con,$sql);
