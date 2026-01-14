@@ -51,28 +51,53 @@
     $comments = array();
     while ($row = mysqli_fetch_object($result))
     {
+        $row->replies = array();
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Use Hash Map for O(N) grouping instead of O(N^2) nested loops
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    // 1. Index comments by ID
+    $comments_map = array();
+    foreach ($comments as $comment) {
+        $comments_map[$comment->id] = $comment;
+    }
 
-                    unset($comments[$reply_key]);
-                }
+    // 2. Group replies by parent ID
+    $replies_by_parent = array();
+    foreach ($comments as $comment) {
+        if ($comment->reply_of != 0) {
+            $replies_by_parent[$comment->reply_of][] = $comment;
+        }
+    }
+
+    // 3. Construct final list (preserving legacy behavior: only children of roots are nested)
+    $final_comments = array();
+
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            // Root comment: Attach children
+            if (isset($replies_by_parent[$comment->id])) {
+                $comment->replies = $replies_by_parent[$comment->id];
+            }
+            $final_comments[] = $comment;
+        } else {
+            // Reply: Check if consumed by a root parent
+            $parent_is_root = false;
+            if (isset($comments_map[$comment->reply_of])) {
+                 if ($comments_map[$comment->reply_of]->reply_of == 0) {
+                     $parent_is_root = true;
+                 }
+            }
+
+            if (!$parent_is_root) {
+                // Not consumed (Grandchild or Orphan) -> Keep in main list
+                $final_comments[] = $comment;
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
