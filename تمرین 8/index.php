@@ -54,25 +54,45 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Use Hash Map to group replies (O(N)) instead of nested loops (O(N^2))
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    // 1. Group children by parent ID
+    $children_map = array();
+    foreach ($comments as $comment) {
+        // Initialize replies array for all comments to avoid undefined property warnings
+        $comment->replies = array();
 
-                    unset($comments[$reply_key]);
+        if ($comment->reply_of != 0) {
+            $children_map[$comment->reply_of][] = $comment;
+        }
+    }
+
+    $display_comments = array();
+    $children_of_roots_ids = array();
+
+    // 2. Attach children to roots
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            // It is a root
+            if (isset($children_map[$comment->id])) {
+                $comment->replies = $children_map[$comment->id];
+
+                // Mark children as handled so they don't appear at top level
+                foreach ($comment->replies as $child) {
+                    $children_of_roots_ids[$child->id] = true;
                 }
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    // 3. Filter final list: Keep roots and orphans (comments not claimed by a root)
+    foreach ($comments as $comment) {
+        if (!isset($children_of_roots_ids[$comment->id])) {
+            $display_comments[] = $comment;
+        }
+    }
+
+    $comments = $display_comments;
 ?>
 
 <form action="index.php" method="post">
