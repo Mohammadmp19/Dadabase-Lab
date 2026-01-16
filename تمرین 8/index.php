@@ -54,25 +54,44 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Use a hash map to group replies by parent ID.
+    // This reduces complexity from O(N^2) to O(N).
+    $replies_by_parent = array();
+    $comments_id_map = array();
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    foreach ($comments as $comment) {
+        $replies_by_parent[$comment->reply_of][] = $comment;
+        $comments_id_map[$comment->id] = $comment;
 
-                    unset($comments[$reply_key]);
-                }
+        // Initialize replies array for all comments to avoid undefined property warnings
+        $comment->replies = array();
+    }
+
+    $final_comments = array();
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            // Root
+            if (isset($replies_by_parent[$comment->id])) {
+                $comment->replies = $replies_by_parent[$comment->id];
+            }
+            $final_comments[] = $comment;
+        } else {
+            // Not a root.
+            // Should it be removed?
+            // Only remove if parent is a Root (reply_of == 0).
+            $parent = isset($comments_id_map[$comment->reply_of]) ? $comments_id_map[$comment->reply_of] : null;
+
+            if ($parent && $parent->reply_of == 0) {
+                // It's a direct child of a root. It was "moved" into the parent's replies.
+                // Do not add to final list.
+            } else {
+                // It's a grandchild or orphan. Keep it.
+                $final_comments[] = $comment;
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
