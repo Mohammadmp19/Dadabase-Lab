@@ -54,25 +54,43 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: O(N) approach using hash maps to group replies
+    // This replaces the previous O(N^2) nested loop implementation.
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    $children_map = array();
+    $top_level_ids = array();
 
-                    unset($comments[$reply_key]);
-                }
+    // First pass: group children and identify top-level parents
+    foreach ($comments as $comment) {
+        $comment->replies = array(); // Initialize replies to avoid undefined property
+
+        if ($comment->reply_of == 0) {
+            $top_level_ids[$comment->id] = true;
+        } else {
+            $children_map[$comment->reply_of][] = $comment;
+        }
+    }
+
+    $display_comments = array();
+
+    // Second pass: build the final list
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            // Top-level parent: attach children and add to list
+            if (isset($children_map[$comment->id])) {
+                $comment->replies = $children_map[$comment->id];
+            }
+            $display_comments[] = $comment;
+        } else {
+            // Child: if parent is top-level, it's nested (skip here).
+            // If parent is NOT top-level (e.g. grandchild), it stays in list (preserving legacy behavior).
+            if (!isset($top_level_ids[$comment->reply_of])) {
+                $display_comments[] = $comment;
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    $comments = $display_comments;
 ?>
 
 <form action="index.php" method="post">
