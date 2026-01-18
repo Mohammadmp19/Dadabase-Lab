@@ -1,3 +1,22 @@
+<?php
+    include_once("server.php");
+    $con = connect();
+
+    // Check if a delete action is requested via GET parameter 'id'
+    if (isset($_GET['id']) && !empty($_GET['id'])) {
+        $id = mysqli_real_escape_string($con, $_GET['id']);
+        // Performance: Ensure we only run this UPDATE when explicitly requested.
+        // Previously this ran on every page load with empty ID.
+        $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
+        $result = mysqli_query($con, $sql);
+        if ($result) {
+            header("Location: show.php");
+            exit();
+        } else {
+            die("softdelete has failed");
+        }
+    }
+?>
 <html lang="fa" dir="rtl">
     <head>
      <!--   <?php include('head.php');?>
@@ -5,25 +24,6 @@
      </head>
     <body>
      <?php
-
-            include_once("server.php");
-
-            $con = connect();
-
-            
-    if ($_SERVER['REQUEST_METHOD']='GET') {
-        $id = $_GET['id'];
-        $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
-        $result = mysqli_query($con,$sql);
-        if ($result) {
-            header("Location: show.php");
-        }
-        else
-        {
-            die("softdelete has failed");
-        }
-    }
-
             $sql = "SELECT id,price,number,area,floor FROM room WHERE status='active'";
 
             $result = mysqli_query($con,$sql);
