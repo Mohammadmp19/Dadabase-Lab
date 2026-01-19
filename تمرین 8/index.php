@@ -51,27 +51,36 @@
     $comments = array();
     while ($row = mysqli_fetch_object($result))
     {
+        // Initialize replies to ensure every object has this property
+        $row->replies = array();
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Use O(N) approach instead of O(N^2) nested loops
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    // 1. Identify roots to allow quick lookup
+    $roots = array();
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            $roots[$comment->id] = $comment;
+        }
+    }
 
-                    unset($comments[$reply_key]);
-                }
+    // 2. Assign replies to roots
+    $child_indices = array();
+    foreach ($comments as $key => $comment) {
+        if ($comment->reply_of != 0) {
+            // Only nest if parent is a known root (preserves legacy logic where grandchildren become roots)
+            if (isset($roots[$comment->reply_of])) {
+                $roots[$comment->reply_of]->replies[] = $comment;
+                $child_indices[$key] = true;
             }
         }
+    }
 
-        $comment->replies = $replies;
+    // 3. Remove successfully nested children from main list
+    foreach ($child_indices as $key => $val) {
+        unset($comments[$key]);
     }
 ?>
 
