@@ -54,25 +54,34 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Bolt Optimization: Replace O(N^2) nested loops with O(N) hash map lookup
+    $comments_by_id = array();
+    $root_ids = array();
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    // Pass 1: Index comments and initialize replies
+    foreach ($comments as $comment) {
+        $comment->replies = array();
+        $comments_by_id[$comment->id] = $comment;
+        if ($comment->reply_of == 0) {
+            $root_ids[$comment->id] = true;
+        }
+    }
 
-                    unset($comments[$reply_key]);
-                }
+    // Pass 2: Assign replies to parents
+    $final_comments = array();
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            $final_comments[] = $comment;
+        } else {
+            // Only move to parent if parent is a Root (preserving legacy behavior where grandchildren stay as roots)
+            if (isset($root_ids[$comment->reply_of])) {
+                $comments_by_id[$comment->reply_of]->replies[] = $comment;
+            } else {
+                $final_comments[] = $comment;
             }
         }
-
-        $comment->replies = $replies;
     }
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
