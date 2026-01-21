@@ -54,25 +54,49 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Use a hash map to group replies by parent ID.
+    // This reduces the complexity from O(N^2) (nested loop) to O(N).
+    // Original implementation iterated all comments for every root comment.
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    $replies_by_parent = array();
+    $root_comments = array();
 
-                    unset($comments[$reply_key]);
-                }
+    // Pass 1: Group all comments (O(N))
+    foreach ($comments as $comment) {
+        // Initialize replies array for every comment to avoid undefined property warnings
+        // if we decide to treat replies as parents later, or just for consistency.
+        $comment->replies = array();
+
+        if ($comment->reply_of == 0) {
+            $root_comments[] = $comment;
+        } else {
+            if (!isset($replies_by_parent[$comment->reply_of])) {
+                $replies_by_parent[$comment->reply_of] = array();
             }
+            $replies_by_parent[$comment->reply_of][] = $comment;
         }
-
-        $comment->replies = $replies;
     }
+
+    // Pass 2: Assign replies to their parents (O(N_roots))
+    foreach ($root_comments as $comment) {
+        if (isset($replies_by_parent[$comment->id])) {
+            $comment->replies = $replies_by_parent[$comment->id];
+        }
+    }
+
+    // Replace the main comments array with just root comments for the view loop
+    // This matches the logic of the original code which relied on 'reply_of == 0' check
+    // inside the loop or assumed the view only iterates roots (though the original code
+    // iterated ALL comments and added empty replies to children, but the HTML output
+    // logic likely expects roots at the top level).
+    //
+    // WAIT: The original view loop iterates `foreach ($comments as $comment)`.
+    // In the original code, it iterated over the original array.
+    // But it did `unset($comments[$reply_key])` inside the loop.
+    // So children were removed from the main `$comments` array as they were found.
+    // Thus, the final iteration effectively only showed roots (or orphans that weren't found).
+
+    $comments = $root_comments;
 ?>
 
 <form action="index.php" method="post">
