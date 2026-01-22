@@ -54,25 +54,37 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: O(N) approach using hash maps instead of O(N^2) nested loops
+    $comments_by_id = array();
+    $replies_by_parent = array();
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
-                }
-            }
-        }
-
-        $comment->replies = $replies;
+    foreach ($comments as $comment) {
+        $comments_by_id[$comment->id] = $comment;
+        $replies_by_parent[$comment->reply_of][] = $comment;
     }
+
+    $final_comments = array();
+
+    foreach ($comments as $comment) {
+        $comment->replies = array();
+
+        if ($comment->reply_of == 0) {
+            if (isset($replies_by_parent[$comment->id])) {
+                $comment->replies = $replies_by_parent[$comment->id];
+            }
+            $final_comments[] = $comment;
+        } else {
+            // Check if parent is a root
+            $parent = isset($comments_by_id[$comment->reply_of]) ? $comments_by_id[$comment->reply_of] : null;
+            if ($parent && $parent->reply_of == 0) {
+                // Direct child of root: removed from main list (already attached to parent)
+                continue;
+            }
+            // Grandchild or orphan: keep in main list
+            $final_comments[] = $comment;
+        }
+    }
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
