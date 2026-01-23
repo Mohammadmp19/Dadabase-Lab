@@ -1,29 +1,30 @@
+<?php
+include_once("server.php");
+$con = connect();
+
+// Performance Optimization: Fix infinite redirect loop and logic error.
+// Only execute update logic if 'id' is explicitly provided.
+if (isset($_GET['id']) && !empty($_GET['id'])) {
+    $id = $_GET['id'];
+    $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
+    $result = mysqli_query($con, $sql);
+    if ($result) {
+        header("Location: show.php");
+        exit();
+    } else {
+        die("softdelete has failed");
+    }
+}
+?>
 <html lang="fa" dir="rtl">
     <head>
-     <!--   <?php include('head.php');?>
+       <?php include('head.php');?>
        <title><?php title("نمایش") ?></title>
      </head>
     <body>
      <?php
-
-            include_once("server.php");
-
-            $con = connect();
-
-            
-    if ($_SERVER['REQUEST_METHOD']='GET') {
-        $id = $_GET['id'];
-        $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
-        $result = mysqli_query($con,$sql);
-        if ($result) {
-            header("Location: show.php");
-        }
-        else
-        {
-            die("softdelete has failed");
-        }
-    }
-
+            // Performance: This query now runs only when displaying the page,
+            // not during the delete redirect cycle (which is now properly handled above).
             $sql = "SELECT id,price,number,area,floor FROM room WHERE status='active'";
 
             $result = mysqli_query($con,$sql);
