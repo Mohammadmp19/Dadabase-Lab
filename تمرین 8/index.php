@@ -54,25 +54,51 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Performance Optimization: O(N) approach using hash maps instead of O(N^2) nested loops
+    $replies_by_parent = array();
 
+    // Pass 1: Group all replies by parent ID
+    foreach ($comments as $comment)
+    {
+        // Ensure replies property exists for all comments
+        $comment->replies = array();
+
+        if ($comment->reply_of != 0)
+        {
+            $replies_by_parent[$comment->reply_of][] = $comment;
+        }
+    }
+
+    $ids_to_remove = array();
+
+    // Pass 2: Attach replies to top-level comments
+    foreach ($comments as $comment)
+    {
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            if (isset($replies_by_parent[$comment->id]))
             {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+                $comment->replies = $replies_by_parent[$comment->id];
 
-                    unset($comments[$reply_key]);
+                // Mark these replies for removal from the main list
+                foreach ($comment->replies as $reply)
+                {
+                    $ids_to_remove[$reply->id] = true;
                 }
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    // Pass 3: Filter the main array to remove attached replies
+    $final_comments = array();
+    foreach ($comments as $comment)
+    {
+        if (!isset($ids_to_remove[$comment->id]))
+        {
+            $final_comments[] = $comment;
+        }
+    }
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
