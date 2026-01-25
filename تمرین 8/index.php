@@ -54,25 +54,40 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Bolt Optimization: Replaced O(N^2) nested loop with O(N) hash map approach.
+    // Group all comments by their parent ID.
+    $comments_by_parent = array();
+    foreach ($comments as $comment) {
+        $comment->replies = array();
+        // Initialize array for this parent if not exists
+        if (!isset($comments_by_parent[$comment->reply_of])) {
+            $comments_by_parent[$comment->reply_of] = array();
+        }
+        $comments_by_parent[$comment->reply_of][] = $comment;
+    }
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    $consumed_ids = array();
 
-                    unset($comments[$reply_key]);
+    // Assign replies to top-level comments
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            if (isset($comments_by_parent[$comment->id])) {
+                $comment->replies = $comments_by_parent[$comment->id];
+                foreach ($comment->replies as $reply) {
+                    $consumed_ids[$reply->id] = true;
                 }
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    // Filter out comments that were consumed as replies
+    $final_comments = array();
+    foreach ($comments as $comment) {
+        if (!isset($consumed_ids[$comment->id])) {
+            $final_comments[] = $comment;
+        }
+    }
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
