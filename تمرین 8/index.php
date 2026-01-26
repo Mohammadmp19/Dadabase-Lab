@@ -51,28 +51,45 @@
     $comments = array();
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
+        $comments[] = $row;
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: O(N) filtering using hash map
+    $comments_by_id = array();
+    $replies_by_parent = array();
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    foreach ($comments as $comment) {
+        $comments_by_id[$comment->id] = $comment;
+        if ($comment->reply_of != 0) {
+            $replies_by_parent[$comment->reply_of][] = $comment;
+        }
+    }
 
-                    unset($comments[$reply_key]);
-                }
+    $final_comments = array();
+
+    foreach ($comments as $comment) {
+        // Initialize replies for all to avoid undefined property
+        $comment->replies = array();
+
+        if ($comment->reply_of == 0) {
+            // Root comment: attach direct children
+            if (isset($replies_by_parent[$comment->id])) {
+                $comment->replies = $replies_by_parent[$comment->id];
+            }
+            $final_comments[] = $comment;
+        } else {
+            // Reply: check if parent is root
+            $parent = isset($comments_by_id[$comment->reply_of]) ? $comments_by_id[$comment->reply_of] : null;
+            if ($parent && $parent->reply_of == 0) {
+                // Handled by parent
+            } else {
+                // Orphan or grandchild: keep in list
+                $final_comments[] = $comment;
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
