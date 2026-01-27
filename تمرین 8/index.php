@@ -54,25 +54,31 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: O(N) approach using hash maps instead of O(N^2) nested loops
+    $replies_by_parent = array();
+    $roots = array();
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
-                }
-            }
+    // Pass 1: Group replies by parent ID and identify roots
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            $roots[] = $comment;
+        } else {
+            // Using $arr[] is faster than array_push()
+            $replies_by_parent[$comment->reply_of][] = $comment;
         }
-
-        $comment->replies = $replies;
     }
+
+    // Pass 2: Assign replies to roots
+    foreach ($roots as $root) {
+        if (isset($replies_by_parent[$root->id])) {
+            $root->replies = $replies_by_parent[$root->id];
+        } else {
+            $root->replies = array();
+        }
+    }
+
+    // Update main array to only contain roots
+    $comments = $roots;
 ?>
 
 <form action="index.php" method="post">
