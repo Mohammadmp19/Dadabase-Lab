@@ -1,0 +1,3 @@
+## 2025-05-15 - Optimizing Nested Loops in PHP
+**Learning:** Legacy PHP code often uses nested `foreach` loops to build hierarchical structures (like comments), which results in O(N²) complexity. Furthermore, attempting to `unset` elements from the array being iterated over inside the loop does not prevent them from being processed in subsequent iterations (when iterating by value), leading to duplicates or incorrect logic.
+**Action:** Always replace nested loops with a two-pass O(N) approach using hash maps (associative arrays) to group children by parent ID. This improves performance and correctness.
