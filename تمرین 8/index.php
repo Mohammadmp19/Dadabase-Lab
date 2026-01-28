@@ -54,25 +54,47 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Bolt: Optimized comment processing from O(N^2) to O(N) using hash maps.
+    $replies_by_parent = array();
+    $root_ids = array();
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    // Pass 1: Group replies by parent and identify roots
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            $root_ids[$comment->id] = true;
+        } else {
+            $replies_by_parent[$comment->reply_of][] = $comment;
+        }
+    }
 
-                    unset($comments[$reply_key]);
-                }
+    $final_comments = array();
+
+    // Pass 2: Reconstruct the list, attaching replies to roots
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            // Root comment
+            if (isset($replies_by_parent[$comment->id])) {
+                $comment->replies = $replies_by_parent[$comment->id];
+            } else {
+                $comment->replies = array();
+            }
+            $final_comments[] = $comment;
+        } else {
+            // Reply comment
+            if (isset($root_ids[$comment->reply_of])) {
+                // Parent is a root, so this is a child.
+                // It is attached to the parent via replies_by_parent.
+                // We skip adding it to the top level.
+            } else {
+                // Parent is NOT a root (Grandchild or orphan).
+                // Treat as root (preserve legacy behavior).
+                $comment->replies = array();
+                $final_comments[] = $comment;
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
