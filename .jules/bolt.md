@@ -1,0 +1,3 @@
+## 2024-05-23 - [Infinite Redirect & Unnecessary Writes]
+**Learning:** Legacy PHP codebases may use assignment (`=`) instead of comparison (`==`) in conditionals, combined with `GET` requests for state changes (soft deletes). This can cause state-changing queries to run on *every* page load (O(1) -> O(N) writes where N is page views), and potentially cause infinite redirect loops if `header()` is used inside the broken block.
+**Action:** Always check `if` conditions for assignment operators in legacy code, and move state-changing logic to the very top of the file to ensure `header()` redirects work correctly (avoiding "Headers already sent").

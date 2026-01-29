@@ -1,3 +1,24 @@
+<?php
+include_once("server.php");
+$con = connect();
+
+// Performance Optimization: Moved logic to top to allow header redirect and avoid unnecessary queries.
+// Only execute soft delete if 'id' is explicitly provided.
+if (isset($_GET['id']) && !empty($_GET['id'])) {
+    $id = $_GET['id'];
+    $id = mysqli_real_escape_string($con, $id); // Security: Sanitize input
+
+    $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
+    $result = mysqli_query($con, $sql);
+
+    if ($result) {
+        header("Location: show.php");
+        exit(); // Stop execution after redirect
+    } else {
+        die("softdelete has failed");
+    }
+}
+?>
 <html lang="fa" dir="rtl">
     <head>
      <!--   <?php include('head.php');?>
@@ -5,25 +26,6 @@
      </head>
     <body>
      <?php
-
-            include_once("server.php");
-
-            $con = connect();
-
-            
-    if ($_SERVER['REQUEST_METHOD']='GET') {
-        $id = $_GET['id'];
-        $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
-        $result = mysqli_query($con,$sql);
-        if ($result) {
-            header("Location: show.php");
-        }
-        else
-        {
-            die("softdelete has failed");
-        }
-    }
-
             $sql = "SELECT id,price,number,area,floor FROM room WHERE status='active'";
 
             $result = mysqli_query($con,$sql);
