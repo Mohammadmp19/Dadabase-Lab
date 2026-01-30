@@ -48,30 +48,28 @@
 
     $result = mysqli_query($conn, "SELECT * FROM comments WHERE post_id = " . $post_id);
 
-    $comments = array();
+    // Optimized: Replaces O(N^2) nested loops with O(N) hierarchical processing using a hash map
+    $comments_by_id = array();
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
+        $row->replies = array(); // Initialize replies for every comment
+        $comments_by_id[$row->id] = $row;
     }
 
-    foreach ($comments as $comment_key => $comment)
+    $comments = array(); // Stores root comments (and orphans)
+
+    foreach ($comments_by_id as $comment)
     {
-        $replies = array();
-
-        if ($comment->reply_of == 0)
+        if ($comment->reply_of != 0 && isset($comments_by_id[$comment->reply_of]))
         {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
-                }
-            }
+            // Append as child to parent
+            $comments_by_id[$comment->reply_of]->replies[] = $comment;
         }
-
-        $comment->replies = $replies;
+        else
+        {
+            // Is root or orphan (legacy behavior treats orphans as roots)
+            $comments[] = $comment;
+        }
     }
 ?>
 
