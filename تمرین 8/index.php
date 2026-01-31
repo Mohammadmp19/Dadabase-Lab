@@ -54,25 +54,40 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // ⚡ Bolt Optimization: Replaced O(N^2) nested loops with O(N) hash map lookup
+    // Group all replies by their parent ID
+    $replies_by_parent = array();
+    foreach ($comments as $comment) {
+        $replies_by_parent[$comment->reply_of][] = $comment;
+    }
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    $claimed_ids = array();
 
-                    unset($comments[$reply_key]);
+    // Assign replies to parents
+    foreach ($comments as $comment) {
+        // Initialize replies to empty array to avoid undefined property
+        $comment->replies = array();
+
+        if ($comment->reply_of == 0) {
+            // If this is a root comment, check if it has replies in our map
+            if (isset($replies_by_parent[$comment->id])) {
+                $comment->replies = $replies_by_parent[$comment->id];
+                // Mark these children as claimed so we don't show them as top-level
+                foreach ($comment->replies as $reply) {
+                    $claimed_ids[$reply->id] = true;
                 }
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    // Filter the main list: Keep roots and orphans (unclaimed replies)
+    $final_comments = array();
+    foreach ($comments as $comment) {
+        if (!isset($claimed_ids[$comment->id])) {
+            $final_comments[] = $comment;
+        }
+    }
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
