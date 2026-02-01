@@ -1,3 +1,28 @@
+<?php
+include_once("server.php");
+$con = connect();
+
+// Bolt Optimization: Prevent useless DB updates on page load and fix redirect logic
+if (isset($_GET['id']) && !empty($_GET['id'])) {
+    $id = $_GET['id'];
+    // Optimization: Only run update if ID is provided.
+    // Also fixed the assignment operator error in original code (if method='GET')
+
+    // Security: Prevent SQL Injection
+    $id = mysqli_real_escape_string($con, $id);
+
+    $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
+    $result = mysqli_query($con,$sql);
+    if ($result) {
+        header("Location: show.php");
+        exit();
+    }
+    else
+    {
+        die("softdelete has failed");
+    }
+}
+?>
 <html lang="fa" dir="rtl">
     <head>
      <!--   <?php include('head.php');?>
@@ -5,24 +30,6 @@
      </head>
     <body>
      <?php
-
-            include_once("server.php");
-
-            $con = connect();
-
-            
-    if ($_SERVER['REQUEST_METHOD']='GET') {
-        $id = $_GET['id'];
-        $sql = "UPDATE room SET status='dactive' WHERE id='$id'";
-        $result = mysqli_query($con,$sql);
-        if ($result) {
-            header("Location: show.php");
-        }
-        else
-        {
-            die("softdelete has failed");
-        }
-    }
 
             $sql = "SELECT id,price,number,area,floor FROM room WHERE status='active'";
 
