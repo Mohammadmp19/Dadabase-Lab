@@ -1,0 +1,3 @@
+## 2026-02-01 - Infinite Redirect Loops in Legacy PHP
+**Learning:** Legacy PHP files often mix logic and presentation. A common anti-pattern found was `if ($x = 'val')` (assignment instead of comparison) combined with `header('Location: ...')`. This causes code blocks to execute unconditionally, leading to useless database writes on every page load and potential redirect loops.
+**Action:** When refactoring legacy PHP, always inspect conditional assignments and ensure database modification logic is guarded by strict existence checks (e.g., `isset()`) and moved to the top of the file before any output.
