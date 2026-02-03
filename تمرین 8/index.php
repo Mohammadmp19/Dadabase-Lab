@@ -48,30 +48,45 @@
 
     $result = mysqli_query($conn, "SELECT * FROM comments WHERE post_id = " . $post_id);
 
+    // Bolt Optimization: Use Hash Map for O(N) complexity instead of O(N^2)
+    // Legacy behavior preserved: only direct children of roots are nested.
+    // Grandchildren/Orphans are treated as roots (quirk of original implementation).
+
+    $all_comments = array();
     $comments = array();
+
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
+        $row->replies = array();
+        $all_comments[$row->id] = $row;
     }
 
-    foreach ($comments as $comment_key => $comment)
+    foreach ($all_comments as $id => $comment)
     {
-        $replies = array();
-
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            $comments[] = $comment;
+        }
+        else
+        {
+            $parent_is_root = false;
+            if (isset($all_comments[$comment->reply_of]))
             {
-                if ($reply->reply_of == $comment->id)
+                if ($all_comments[$comment->reply_of]->reply_of == 0)
                 {
-                    array_push($replies, $reply);
-
-                    unset($comments[$reply_key]);
+                    $parent_is_root = true;
                 }
             }
-        }
 
-        $comment->replies = $replies;
+            if ($parent_is_root)
+            {
+                $all_comments[$comment->reply_of]->replies[] = $comment;
+            }
+            else
+            {
+                $comments[] = $comment;
+            }
+        }
     }
 ?>
 
