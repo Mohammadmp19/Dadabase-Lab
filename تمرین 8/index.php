@@ -49,30 +49,56 @@
     $result = mysqli_query($conn, "SELECT * FROM comments WHERE post_id = " . $post_id);
 
     $comments = array();
+    $comments_by_id = array();
+    $replies_by_parent = array();
+
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
+        $comments[] = $row;
+        $comments_by_id[$row->id] = $row;
+        $replies_by_parent[$row->reply_of][] = $row;
+        $row->replies = array(); // Initialize replies to avoid undefined property
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Use hash map to avoid O(N^2) nested loop
+    // New logic matches original behavior:
+    // - Root comments get their direct children attached.
+    // - Direct children of roots are removed from the main list.
+    // - Grandchildren/Orphans remain in the main list.
 
+    $final_comments = array();
+
+    foreach ($comments as $comment)
+    {
         if ($comment->reply_of == 0)
         {
-            foreach ($comments as $reply_key => $reply)
+            // Is Root
+            if (isset($replies_by_parent[$comment->id]))
             {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+                $comment->replies = $replies_by_parent[$comment->id];
+            }
+            $final_comments[] = $comment;
+        }
+        else
+        {
+            // Is not root
+            // Check if parent is a Root (to decide if we should hide it from top level)
+            $parent = isset($comments_by_id[$comment->reply_of]) ? $comments_by_id[$comment->reply_of] : null;
 
-                    unset($comments[$reply_key]);
-                }
+            if ($parent && $parent->reply_of == 0)
+            {
+                 // It's a direct child of a root. It is already nested in that root.
+                 // Skip adding to top level.
+            }
+            else
+            {
+                // It's a grandchild or orphan. Keep it at top level (matching legacy behavior).
+                $final_comments[] = $comment;
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
