@@ -54,25 +54,40 @@
         array_push($comments, $row);
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Optimization: Group replies by parent ID to avoid O(N^2) nested loops
+    // This reduces complexity from O(N^2) to O(N)
+    $root_ids = array();
+    foreach ($comments as $comment) {
+        // Initialize replies to avoid undefined property warnings
+        $comment->replies = array();
+        if ($comment->reply_of == 0) {
+            $root_ids[$comment->id] = true;
+        }
+    }
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    $replies_map = array();
+    foreach ($comments as $comment) {
+        if ($comment->reply_of != 0 && isset($root_ids[$comment->reply_of])) {
+            $replies_map[$comment->reply_of][] = $comment;
+        }
+    }
 
-                    unset($comments[$reply_key]);
-                }
+    $final_comments = array();
+    foreach ($comments as $comment) {
+        if ($comment->reply_of == 0) {
+            if (isset($replies_map[$comment->id])) {
+                $comment->replies = $replies_map[$comment->id];
+            }
+            $final_comments[] = $comment;
+        } else {
+            // Keep if NOT a child of a root (orphan or grandchild)
+            // This preserves the legacy behavior where grandchildren appear as root comments
+            if (!isset($root_ids[$comment->reply_of])) {
+                $final_comments[] = $comment;
             }
         }
-
-        $comment->replies = $replies;
     }
+    $comments = $final_comments;
 ?>
 
 <form action="index.php" method="post">
