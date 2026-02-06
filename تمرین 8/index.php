@@ -51,28 +51,47 @@
     $comments = array();
     while ($row = mysqli_fetch_object($result))
     {
-        array_push($comments, $row);
+        // Initialize replies array for all objects
+        $row->replies = array();
+        $comments[] = $row;
     }
 
-    foreach ($comments as $comment_key => $comment)
-    {
-        $replies = array();
+    // Bolt Optimization: Reduced complexity from O(N^2) to O(N) using hash maps
 
-        if ($comment->reply_of == 0)
-        {
-            foreach ($comments as $reply_key => $reply)
-            {
-                if ($reply->reply_of == $comment->id)
-                {
-                    array_push($replies, $reply);
+    // 1. Group all comments by their parent ID
+    $comments_by_parent = array();
+    foreach ($comments as $c) {
+        $comments_by_parent[$c->reply_of][] = $c;
+    }
 
-                    unset($comments[$reply_key]);
-                }
+    $display_comments = array();
+    $consumed_ids = array();
+
+    // 2. Identify children of root comments to mark them as consumed
+    foreach ($comments as $c) {
+        if ($c->reply_of == 0 && isset($comments_by_parent[$c->id])) {
+            foreach ($comments_by_parent[$c->id] as $child) {
+                $consumed_ids[$child->id] = true;
             }
         }
-
-        $comment->replies = $replies;
     }
+
+    // 3. Build the final list
+    foreach ($comments as $c) {
+        // Skip if this comment is a child of a root (it will be nested)
+        if (isset($consumed_ids[$c->id])) {
+            continue;
+        }
+
+        // If it's a root, attach its children
+        if ($c->reply_of == 0 && isset($comments_by_parent[$c->id])) {
+            $c->replies = $comments_by_parent[$c->id];
+        }
+
+        $display_comments[] = $c;
+    }
+
+    $comments = $display_comments;
 ?>
 
 <form action="index.php" method="post">
